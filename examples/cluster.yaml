@@ -1,0 +1,60 @@
+apiVersion: momos.io/v1alpha1
+kind: Cluster
+metadata:
+  name: lab-k3s
+
+provider:
+  type: proxmox
+  proxmox:
+    ssh:
+      host: pve.example.net
+      port: 22
+      user: root
+      keyPath: ""
+    proxyJump: auto
+    storage: local-zfs
+    importStorage: local
+    vmidStart: 200
+    template:
+      image: debian-12
+      vmid: 9000
+      osFamily: debian
+
+network:
+  bridge: vmbr0
+  vlanTag: 0
+  cidr: 192.0.2.0/24
+  gateway: 192.0.2.1
+  nameservers: [192.0.2.53]
+  searchDomain: example.net
+  controlPlaneVIP: ""
+  ipRange: 192.0.2.201-192.0.2.220
+
+mirror:
+  profile: cn
+  transferMode: auto
+  registries:
+    docker.io:
+      endpoints:
+        - https://docker.m.daocloud.io
+
+kubernetes:
+  engine: k3s
+  version: v1.32.3+k3s1
+  disable: [traefik]
+  nodeDefaults:
+    user: momos
+    sshAuthorizedKeys: ["~/.ssh/id_ed25519.pub"]
+    cpu: 4
+    memoryMB: 8192
+    diskGB: 50
+
+nodes:
+  - name: server-1
+    role: server
+    ip: 192.0.2.201
+  - name: agent-1
+    role: agent
+    ip: 192.0.2.202
+    labels:
+      workload: general

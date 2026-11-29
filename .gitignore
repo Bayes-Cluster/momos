@@ -1,0 +1,6 @@
+/bin/
+*.kubeconfig
+/cluster.yaml
+*.test
+/coverage.out
+.DS_Store
