@@ -262,7 +262,7 @@ func place(snap *provider.InfraSnapshot, p *Plan, storage string) error {
 	})
 	for _, i := range order {
 		n := &p.Create[i]
-		mem, disk := uint64(n.MemoryMB)<<20, uint64(n.DiskGB)<<30
+		mem, disk := uint64(n.MemoryMB)<<20, uint64(n.DiskGB+n.DataDiskGB)<<30
 		bestScore := math.MaxInt
 		var best *capacity
 		for _, h := range available {

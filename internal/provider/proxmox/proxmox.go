@@ -30,12 +30,32 @@ type ProxmoxSSHProvider struct {
 	opts       Options
 	mu         sync.Mutex
 	templateMu sync.Mutex
+	nodeMu     map[string]*sync.Mutex
 	entry      string
 	ids        map[int]bool
 }
 
 func New(runner transport.Runner, opts Options) *ProxmoxSSHProvider {
-	return &ProxmoxSSHProvider{runner: runner, opts: opts, ids: make(map[int]bool)}
+	return &ProxmoxSSHProvider{
+		runner: runner,
+		opts:   opts,
+		nodeMu: make(map[string]*sync.Mutex),
+		ids:    make(map[int]bool),
+	}
+}
+
+func (p *ProxmoxSSHProvider) nodeLock(node string) *sync.Mutex {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.nodeMu == nil {
+		p.nodeMu = make(map[string]*sync.Mutex)
+	}
+	m, ok := p.nodeMu[node]
+	if !ok {
+		m = &sync.Mutex{}
+		p.nodeMu[node] = m
+	}
+	return m
 }
 
 var _ provider.InfraProvider = (*ProxmoxSSHProvider)(nil)

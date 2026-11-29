@@ -1,0 +1,66 @@
+apiVersion: momos.io/v1alpha1
+kind: Cluster
+metadata:
+  name: k3s-cluster
+provider:
+  type: proxmox
+  proxmox:
+    ssh:
+      host: 10.0.0.10
+      port: 22
+      user: root
+    proxyJump: auto
+    storage: local-zfs
+    importStorage: local
+    vmidStart: 200
+    template:
+      image: local:import/debian-12-genericcloud-amd64.qcow2
+      vmid: 9000
+      osFamily: debian
+network:
+  bridge: vmbr0
+  # Leave cidr/gateway/nameservers/searchDomain empty to inherit from the PVE bridge.
+  cidr: 192.168.1.0/24
+  gateway: 192.168.1.1
+  nameservers:
+    - 192.168.1.1
+mirror:
+  profile: cn
+  transferMode: auto
+kubernetes:
+  engine: k3s
+  version: v1.32.3+k3s1
+  nodeDefaults:
+    user: momos
+    sshAuthorizedKeys:
+      - ~/.ssh/id_ed25519.pub
+    cpu: 4
+    memoryMB: 8192
+    diskGB: 10
+    dataDiskGB: 10
+    dataDiskMountPath: /mnt/data
+nodes:
+  - name: server-1
+    role: server
+    ip: 192.168.1.201
+    cpu: 2
+    memoryMB: 4096
+    diskGB: 10
+    dataDiskGB: 10
+    dataDiskMountPath: /mnt/data
+  - name: agent-1
+    role: agent
+    ip: 192.168.1.202
+    cpu: 4
+    memoryMB: 8192
+    diskGB: 10
+    dataDiskGB: 10
+    dataDiskMountPath: /mnt/data
+  - name: agent-2
+    role: agent
+    ip: 192.168.1.203
+    cpu: 4
+    memoryMB: 8192
+    diskGB: 10
+    dataDiskGB: 10
+    dataDiskMountPath: /mnt/data

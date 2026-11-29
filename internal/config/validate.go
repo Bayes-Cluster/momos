@@ -103,7 +103,10 @@ func (k Kubernetes) validate() error {
 	if !machineUser.MatchString(defaults.User) {
 		return errors.New("invalid kubernetes.nodeDefaults.user")
 	}
-	return validateResources("kubernetes.nodeDefaults", defaults.CPU, defaults.MemoryMB, defaults.DiskGB)
+	if err := validateResources("kubernetes.nodeDefaults", defaults.CPU, defaults.MemoryMB, defaults.DiskGB); err != nil {
+		return err
+	}
+	return validateDataDisk("kubernetes.nodeDefaults", defaults.DataDiskGB, defaults.DataDiskMountPath)
 }
 
 func (c *Cluster) validateNodes() error {
@@ -129,6 +132,9 @@ func (c *Cluster) validateNodes() error {
 			return fmt.Errorf("node %q has invalid pveNode %q", node.Name, node.PVENode)
 		}
 		if err := validateResources(fmt.Sprintf("node %q", node.Name), node.CPU, node.MemoryMB, node.DiskGB); err != nil {
+			return err
+		}
+		if err := validateDataDisk(fmt.Sprintf("node %q", node.Name), node.DataDiskGB, node.DataDiskMountPath); err != nil {
 			return err
 		}
 		if node.IP == "" {
@@ -158,6 +164,18 @@ func validateResources(path string, cpu, memory, disk int) error {
 	}{{"cpu", cpu}, {"memoryMB", memory}, {"diskGB", disk}} {
 		if field.value < 1 {
 			return fmt.Errorf("%s.%s must be positive", path, field.name)
+		}
+	}
+	return nil
+}
+
+func validateDataDisk(path string, dataDiskGB int, mountPath string) error {
+	if dataDiskGB < 0 {
+		return fmt.Errorf("%s.dataDiskGB must be non-negative", path)
+	}
+	if mountPath != "" {
+		if !strings.HasPrefix(mountPath, "/") || mountPath == "/" || strings.ContainsAny(mountPath, " \t\r\n\x00") {
+			return fmt.Errorf("%s.dataDiskMountPath %q must be a non-root absolute path without whitespace", path, mountPath)
 		}
 	}
 	return nil

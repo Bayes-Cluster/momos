@@ -97,18 +97,22 @@ type NodeDefaults struct {
 	CPU               int      `yaml:"cpu"`
 	MemoryMB          int      `yaml:"memoryMB"`
 	DiskGB            int      `yaml:"diskGB"`
+	DataDiskGB        int      `yaml:"dataDiskGB,omitempty"`
+	DataDiskMountPath string   `yaml:"dataDiskMountPath,omitempty"`
 }
 
 type Node struct {
-	Name     string            `yaml:"name"`
-	Role     string            `yaml:"role"`
-	IP       string            `yaml:"ip,omitempty"`
-	PVENode  string            `yaml:"pveNode,omitempty"`
-	CPU      int               `yaml:"cpu,omitempty"`
-	MemoryMB int               `yaml:"memoryMB,omitempty"`
-	DiskGB   int               `yaml:"diskGB,omitempty"`
-	Labels   map[string]string `yaml:"labels,omitempty"`
-	Taints   []string          `yaml:"taints,omitempty"`
+	Name              string            `yaml:"name"`
+	Role              string            `yaml:"role"`
+	IP                string            `yaml:"ip,omitempty"`
+	PVENode           string            `yaml:"pveNode,omitempty"`
+	CPU               int               `yaml:"cpu,omitempty"`
+	MemoryMB          int               `yaml:"memoryMB,omitempty"`
+	DiskGB            int               `yaml:"diskGB,omitempty"`
+	DataDiskGB        int               `yaml:"dataDiskGB,omitempty"`
+	DataDiskMountPath string            `yaml:"dataDiskMountPath,omitempty"`
+	Labels            map[string]string `yaml:"labels,omitempty"`
+	Taints            []string          `yaml:"taints,omitempty"`
 }
 
 func Load(path string) (*Cluster, error) {
@@ -173,6 +177,11 @@ func (c *Cluster) Defaults() {
 		setDefault(&node.CPU, nodes.CPU)
 		setDefault(&node.MemoryMB, nodes.MemoryMB)
 		setDefault(&node.DiskGB, nodes.DiskGB)
+		setDefault(&node.DataDiskGB, nodes.DataDiskGB)
+		setDefault(&node.DataDiskMountPath, nodes.DataDiskMountPath)
+		if node.DataDiskGB > 0 {
+			setDefault(&node.DataDiskMountPath, "/mnt/data")
+		}
 	}
 }
 

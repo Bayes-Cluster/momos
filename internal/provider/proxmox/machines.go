@@ -67,7 +67,7 @@ func (p *ProxmoxSSHProvider) ListClusterMachines(ctx context.Context, cluster st
 			}
 			out = append(out, provider.Machine{VMID: row.VMID, PVENode: row.Node, Cluster: cluster,
 				Name: meta.Name, Role: meta.Role, IP: meta.IP, Status: row.Status, CPU: cpu,
-				MemoryMB: memory, DiskGB: int(disk >> 30)})
+				MemoryMB: memory, DiskGB: int(disk >> 30), DataDiskGB: int(diskBytes(field(cfg, "scsi1")) >> 30)})
 		}
 	}
 	slices.SortFunc(out, func(a, b provider.Machine) int { return a.VMID - b.VMID })
@@ -176,6 +176,10 @@ func (p *ProxmoxSSHProvider) CreateMachine(ctx context.Context, spec provider.Ma
 	if m.PVENode == "" {
 		m.PVENode = tpl.Node
 	}
+	// Serialize VM clone/disk mutations per PVE node to avoid PVE storage lock timeouts (e.g. ZFS).
+	lock := p.nodeLock(m.PVENode)
+	lock.Lock()
+	defer lock.Unlock()
 	if tpl.Node != m.PVENode && !tpl.Shared {
 		replica, err := p.ensureReplica(ctx, tpl, m.PVENode)
 		if err != nil {
@@ -228,6 +232,9 @@ func (p *ProxmoxSSHProvider) CreateMachine(ctx context.Context, spec provider.Ma
 	}
 	if spec.SearchDomain != "" {
 		set = append(set, "--searchdomain", spec.SearchDomain)
+	}
+	if m.DataDiskGB > 0 {
+		set = append(set, "--scsi1", fmt.Sprintf("%s:%d,discard=on,ssd=1", tpl.Spec.Storage, m.DataDiskGB))
 	}
 	_, setErr := p.onNode(ctx, m.PVENode, command(set...))
 	cleanErr := p.cleanup(ctx, m.PVENode, "rm", "-f", "--", keys)

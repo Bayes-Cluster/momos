@@ -69,16 +69,17 @@ type TemplateInfo struct {
 }
 
 type Machine struct {
-	VMID     int    `json:"vmid"`
-	PVENode  string `json:"pveNode"`
-	Cluster  string `json:"cluster"`
-	Name     string `json:"name"`
-	Role     string `json:"role"`
-	IP       string `json:"ip"`
-	Status   string `json:"vmStatus"`
-	CPU      int    `json:"cpu"`
-	MemoryMB int    `json:"memoryMB"`
-	DiskGB   int    `json:"diskGB"`
+	VMID       int    `json:"vmid"`
+	PVENode    string `json:"pveNode"`
+	Cluster    string `json:"cluster"`
+	Name       string `json:"name"`
+	Role       string `json:"role"`
+	IP         string `json:"ip"`
+	Status     string `json:"vmStatus"`
+	CPU        int    `json:"cpu"`
+	MemoryMB   int    `json:"memoryMB"`
+	DiskGB     int    `json:"diskGB"`
+	DataDiskGB int    `json:"dataDiskGB,omitempty"`
 }
 
 type MachineSpec struct {

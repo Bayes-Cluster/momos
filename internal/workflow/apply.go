@@ -84,7 +84,7 @@ func (s *Session) Apply(ctx context.Context, c *config.Cluster, opts Options, dr
 			mu.Lock()
 			hosts[n.Name] = r
 			mu.Unlock()
-			return s.OS.Bootstrap(ctx, r, osdriver.BootstrapOptions{Profile: s.Profile.Name, APTMirror: s.Profile.AptMirror})
+			return s.OS.Bootstrap(ctx, r, osdriver.BootstrapOptions{Profile: s.Profile.Name, APTMirror: s.Profile.AptMirror, DataDiskMountPath: n.DataDiskMountPath})
 		})
 	}); err != nil {
 		return err
@@ -159,7 +159,7 @@ func (s *Session) provision(ctx context.Context, c *config.Cluster, p *Plan, tpl
 	}
 	return parallel(ctx, p.Create, func(ctx context.Context, n config.Node) error {
 		m := provider.Machine{Cluster: c.Metadata.Name, Name: n.Name, Role: n.Role, IP: n.IP, PVENode: n.PVENode,
-			CPU: n.CPU, MemoryMB: n.MemoryMB, DiskGB: n.DiskGB}
+			CPU: n.CPU, MemoryMB: n.MemoryMB, DiskGB: n.DiskGB, DataDiskGB: n.DataDiskGB}
 		result, err := s.Infra.CreateMachine(ctx, provider.MachineSpec{Machine: m, Template: *tpl,
 			VMIDStart: c.Provider.Proxmox.VMIDStart, Prefix: prefix, VLANTag: c.Network.VLANTag, Bridge: c.Network.Bridge,
 			Gateway: c.Network.Gateway, User: c.Kubernetes.NodeDefaults.User, SearchDomain: c.Network.SearchDomain,
