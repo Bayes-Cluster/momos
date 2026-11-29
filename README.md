@@ -1,58 +1,97 @@
 # momos
 
-momos 通过 SSH 在 Proxmox VE 上部署和管理 K3s。它以 `cluster.yaml` 声明期望的 VM 和节点，通过 PVE 标签及描述识别所属 VM，并查询 K3s 的实时节点状态。
+[![CI](https://github.com/Bayes-Cluster/momos/actions/workflows/ci.yml/badge.svg)](https://github.com/Bayes-Cluster/momos/actions/workflows/ci.yml)
+[![Release](https://github.com/Bayes-Cluster/momos/actions/workflows/release.yml/badge.svg)](https://github.com/Bayes-Cluster/momos/actions/workflows/release.yml)
+[![GitHub Release](https://img.shields.io/github/v/release/Bayes-Cluster/momos?include_prereleases)](https://github.com/Bayes-Cluster/momos/releases)
+[![Go Version](https://img.shields.io/github/go-mod/go-version/Bayes-Cluster/momos)](go.mod)
+[![Platforms](https://img.shields.io/badge/platform-linux%20%7C%20macos%20%7C%20windows-blue)](https://github.com/Bayes-Cluster/momos/releases)
+[![Proxmox VE + K3s](https://img.shields.io/badge/Proxmox%20VE-K3s-orange)](docs/design.md)
 
-## 准备
+`momos` is a single-binary, zero-dependency Go CLI for declaratively provisioning and managing **K3s** clusters on **Proxmox VE (PVE)** over **SSH**.
 
-- 构建需要 Go 1.27.4 或更新的版本。生成的 CLI 是单个二进制。
-- PVE SSH 账户需要能读取集群、存储和网络配置，并执行 `qm`、`pvesh` 和 `pvesm`。多节点 PVE 需要节点间 SSH 和 SCP 可用。
-- 将已验证的 PVE 主机公钥加入 OpenSSH `known_hosts`。认证支持 SSH agent、指定私钥和默认私钥文件。来宾若无已知公钥，momos 在本次运行中记住首次见到的公钥。
-- `storage` 需要支持 `images`。下载云镜像时，`importStorage` 需要是启用了 `import` 内容类型的目录存储。
-- 支持 Debian 12、Debian 13、Ubuntu 24.04 云镜像和 K3s。参见 [设计文档](docs/design.md) 和 [示例配置](examples/cluster.yaml)。
+Declare your desired VMs, static IPs, disks, and K3s topology in `cluster.yaml`, and let `momos` handle discovery, preflight checks, template creation, VM provisioning, OS bootstrap, K3s reconciliation, scaling, API tunneling, and safe teardown — without Terraform, Ansible, Python, or PVE API tokens.
 
-## 部署
+## Highlights
+
+- **SSH-Only & Zero External Dependencies**: Connects to PVE over SSH (`pvesh`, `qm`, `pvesm`) and automatically uses PVE as an in-process SSH ProxyJump to reach guest VMs on isolated bridges.
+- **Stateless Reconciliation**: No local `.tfstate` file. `momos` identifies managed VMs strictly via PVE tags (`momos;momos-cluster-<name>;momos-role-<role>`) and structured metadata in VM descriptions, leaving unrelated VMs untouched.
+- **Zero `snippets` / `virt-customize`**: Uses native PVE Cloud-Init fields and PVE `import` volumes directly, with automatic fallback from `import-from` to `qm importdisk`.
+- **Optional Dedicated Data Disk**: Attach a secondary `scsi1` disk (`dataDiskGB`) per node, automatically formatted as `ext4` and persistently mounted (default `/mnt/data`) via stable `/dev/disk/by-id` lookup.
+- **Built-in China Mirror Acceleration**: `mirror.profile: cn` configures NJU Debian cloud images, TUNA Ubuntu cloud images & APT mirrors, Rancher CN K3s mirrors, custom `registries.yaml`, and `local-upload` SFTP fallback when PVE hosts cannot reach upstream directly.
+- **Extensible Architecture**: Decoupled `InfraProvider`, `OSDriver`, and `ClusterEngine` interfaces (K3s + Proxmox VE first; `kubeadm` and additional providers planned).
+
+See [docs/design.md](docs/design.md) for the full architecture and [cluster.yaml.example](cluster.yaml.example) for a ready-to-use configuration template.
+
+## Prerequisites
+
+- **Build from source**: Go 1.27.4+ (or download a prebuilt binary from [GitHub Releases](https://github.com/Bayes-Cluster/momos/releases)).
+- **PVE SSH access**: An SSH account on PVE that can read cluster/storage/network state and run `qm`, `pvesh`, and `pvesm` (multi-node PVE clusters require inter-node SSH/SCP).
+- **SSH keys**: Add the verified PVE host key to `~/.ssh/known_hosts`. Authentication supports `ssh-agent` (including GPG SSH agent), an explicit `keyPath`, or default OpenSSH keys.
+- **Storage**: `storage` must support `images`. When downloading cloud images automatically, `importStorage` must be a directory storage with `import` content enabled.
+- **Guest OS**: Supports Debian 12, Debian 13, and Ubuntu 24.04 cloud images.
+
+## Quick Start
 
 ```sh
+# 1. Build (or download from Releases)
 make build
+
+# 2. Read-only discovery on PVE to generate cluster.yaml
 ./bin/momos init --pve-ssh root@pve.example.net --name lab --servers 1 --agents 2
+
+# 3. Review cluster.yaml (set sshAuthorizedKeys, node sizes, optional dataDiskGB)
+# 4. Run read-only preflight checks
 ./bin/momos doctor -f cluster.yaml
+
+# 5. Preview the reconciliation diff, then apply
 ./bin/momos apply -f cluster.yaml --dry-run
 ./bin/momos apply -f cluster.yaml
+
+# 6. Inspect cluster status & export kubeconfig
 ./bin/momos status -f cluster.yaml -o table
 ./bin/momos kubeconfig -f cluster.yaml -o lab.kubeconfig
 ```
 
-`init` 探测网桥、可用于镜像的存储和空闲静态 IPv4。如需指定起点、网桥或存储，可使用 `--start-ip`、`--bridge` 或 `--storage`。编辑配置中的 `sshAuthorizedKeys`，使其指向来宾登录所用的本机公钥。
+### Scaling & High Availability
 
-扩缩容时，在 `nodes` 中增删节点，再运行 `apply`。缩容会先排空并删除 Kubernetes 节点，移除 server 时还会等待 etcd 成员移除。交互确认需要输入集群名，自动化可使用 `--yes`。保留节点支持调整 CPU 和内存以及增大磁盘。修改节点 IP、角色或所在 PVE 节点时，用新节点名替换原节点。server 使用嵌入式 etcd。高可用部署通常使用 3 台 server，可配置一个同网段空闲 IP 作为 `controlPlaneVIP`。
+- Add or remove entries under `nodes` in `cluster.yaml`, then run `momos apply -f cluster.yaml`.
+- Scale-down gracefully drains and deletes Kubernetes nodes before destroying VMs (and removes etcd members when removing a server, refusing to delete the last server).
+- Servers always initialize with embedded etcd (`--cluster-init`), enabling seamless scale-up from 1 server to 3+ servers HA. Configure an unused static IP in `network.controlPlaneVIP` to deploy ARP-mode `kube-vip` automatically.
+- Optional per-node storage disks can be configured with `dataDiskGB` and `dataDiskMountPath` (default `/mnt/data`).
 
-## 镜像和访问
+### Mirrors & Local API Tunneling
 
-`cn` Profile 使用国内源，Debian 云镜像来自南京大学，Ubuntu 云镜像和 APT 使用清华源，K3s 使用 Rancher 国内源。`default` 使用上游源。`template.image` 接受预设名、HTTPS URL 或已有导入卷，如 `local:import/debian-12-genericcloud-amd64.qcow2`。`transferMode: auto` 在 PVE 云镜像探测或下载失败后尝试从本机下载并经 SFTP 上传。也可指定 `pve-direct` 或 `local-upload`。
+- `mirror.profile: cn` uses NJU for Debian cloud images, TUNA for Ubuntu cloud images & APT mirrors, and `rancher-mirror.rancher.cn` for K3s. Use `mirror.profile: default` for upstream sources.
+- `template.image` accepts presets (`debian-12`, `debian-13`, `ubuntu-24.04`), an HTTPS URL, or an existing PVE import volume such as `local:import/debian-12-genericcloud-amd64.qcow2`.
+- `transferMode: auto` falls back to downloading artifacts locally and uploading over SFTP (`local-upload`) if PVE cannot reach the upstream URL directly.
 
-如果工作站无法直连 VM，可以保留下面第一条命令运行，再从另一终端导出代理所用的 kubeconfig。导出文件的权限为 `0600`，代理可按 Ctrl+C 退出。
+If your workstation cannot route directly to the guest VM subnet, tunnel the Kubernetes API through PVE SSH:
 
 ```sh
+# Terminal 1: keep the SSH tunnel running (Ctrl+C to stop)
 ./bin/momos proxy -f cluster.yaml --listen 127.0.0.1:16443
+
+# Terminal 2: export a kubeconfig pointing to the local tunnel (mode 0600)
 ./bin/momos kubeconfig -f cluster.yaml --server https://127.0.0.1:16443 -o lab.kubeconfig
 ```
 
-## 销毁
+### Destroy
 
 ```sh
 ./bin/momos destroy -f cluster.yaml
 ./bin/momos destroy -f cluster.yaml --yes --purge-template
 ```
 
-销毁按 agent、server 的顺序执行，逐台复核 VM 归属。`--purge-template` 同时删除配置指定的托管模板及其副本。保留的下载镜像仍可用于下一次部署。
+Teardown destroys `agent` nodes first and `server` nodes last, re-verifying VM ownership metadata before every deletion. Pass `--purge-template` to also remove the managed template VM.
 
-## 构建与测试
+## Development & Testing
 
 ```sh
-make build
 make vet
 make test
+make build
 make build-all
 ```
 
-`make test` 运行竞态检测和 Mock 生命周期测试。传输测试通过本地 SSH 服务运行，SFTP 使用内存文件系统。`make build-all` 构建 Linux、macOS 和 Windows 的 amd64、arm64 二进制。
+- `make test` runs race-detected unit tests, in-memory SSH/SFTP transport tests, and full mock lifecycle integration tests without touching any live PVE host.
+- `make build-all` cross-compiles static binaries for `linux`, `darwin`, and `windows` (`amd64` and `arm64`).
