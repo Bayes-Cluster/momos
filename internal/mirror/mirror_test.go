@@ -93,9 +93,16 @@ func TestResolveProfileAndRegistries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	wantCNRegistries := map[string]config.Registry{
+		"docker.io":       {Endpoints: []string{"https://docker.linkos.org"}},
+		"gcr.io":          {Endpoints: []string{"https://gcr.linkos.org"}},
+		"ghcr.io":         {Endpoints: []string{"https://ghcr.linkos.org"}},
+		"quay.io":         {Endpoints: []string{"https://quay.linkos.org"}},
+		"registry.k8s.io": {Endpoints: []string{"https://k8s.linkos.org"}},
+	}
 	if cn.K3sInstallURL != "https://rancher-mirror.rancher.cn/k3s/k3s-install.sh" ||
 		cn.K3sDownloadBase != "https://rancher-mirror.rancher.cn/k3s" ||
-		!reflect.DeepEqual(cn.Registries["docker.io"].Endpoints, []string{"https://docker.m.daocloud.io"}) {
+		!reflect.DeepEqual(cn.Registries, wantCNRegistries) {
 		t.Fatalf("wrong cn profile: %+v", cn)
 	}
 	upstream, err := Resolve(config.Mirror{Profile: "default"})

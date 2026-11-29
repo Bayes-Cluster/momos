@@ -104,10 +104,22 @@ mirror:
   aptMirror: ""                      # Optional APT mirror override
   k3sInstallURL: ""                  # Optional K3s install script URL override
   k3sDownloadBase: ""                # Optional K3s binary/checksum download base URL
-  registries:                        # Optional /etc/rancher/k3s/registries.yaml entries
+  registries:                        # Optional /etc/rancher/k3s/registries.yaml entries (cn profile defaults to LinkOS Mirrors)
     docker.io:
       endpoints:
-        - "https://docker.m.daocloud.io"
+        - "https://docker.linkos.org"
+    gcr.io:
+      endpoints:
+        - "https://gcr.linkos.org"
+    ghcr.io:
+      endpoints:
+        - "https://ghcr.linkos.org"
+    quay.io:
+      endpoints:
+        - "https://quay.linkos.org"
+    registry.k8s.io:
+      endpoints:
+        - "https://k8s.linkos.org"
 
 kubernetes:
   engine: k3s                        # k3s (kubeadm reserved)

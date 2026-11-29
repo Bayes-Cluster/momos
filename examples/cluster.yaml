@@ -36,7 +36,19 @@ mirror:
   registries:
     docker.io:
       endpoints:
-        - https://docker.m.daocloud.io
+        - https://docker.linkos.org
+    gcr.io:
+      endpoints:
+        - https://gcr.linkos.org
+    ghcr.io:
+      endpoints:
+        - https://ghcr.linkos.org
+    quay.io:
+      endpoints:
+        - https://quay.linkos.org
+    registry.k8s.io:
+      endpoints:
+        - https://k8s.linkos.org
 
 kubernetes:
   engine: k3s

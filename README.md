@@ -228,10 +228,22 @@ network:
 mirror:
   profile: cn                        # cn | default
   transferMode: auto                 # auto | pve-direct | local-upload
-  registries:                        # Optional /etc/rancher/k3s/registries.yaml
+  registries:                        # Optional /etc/rancher/k3s/registries.yaml (cn profile defaults to LinkOS Mirrors)
     docker.io:
       endpoints:
-        - "https://docker.m.daocloud.io"
+        - "https://docker.linkos.org"
+    gcr.io:
+      endpoints:
+        - "https://gcr.linkos.org"
+    ghcr.io:
+      endpoints:
+        - "https://ghcr.linkos.org"
+    quay.io:
+      endpoints:
+        - "https://quay.linkos.org"
+    registry.k8s.io:
+      endpoints:
+        - "https://k8s.linkos.org"
 
 kubernetes:
   engine: k3s                        # k3s (kubeadm interface reserved)

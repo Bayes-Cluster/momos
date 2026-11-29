@@ -56,7 +56,11 @@ func Resolve(settings config.Mirror) (Profile, error) {
 		installURL = downloadBase + "/k3s-install.sh"
 		if settings.Registries == nil {
 			settings.Registries = map[string]config.Registry{
-				"docker.io": {Endpoints: []string{"https://docker.m.daocloud.io"}},
+				"docker.io":       {Endpoints: []string{"https://docker.linkos.org"}},
+				"gcr.io":          {Endpoints: []string{"https://gcr.linkos.org"}},
+				"ghcr.io":         {Endpoints: []string{"https://ghcr.linkos.org"}},
+				"quay.io":         {Endpoints: []string{"https://quay.linkos.org"}},
+				"registry.k8s.io": {Endpoints: []string{"https://k8s.linkos.org"}},
 			}
 		}
 	}
